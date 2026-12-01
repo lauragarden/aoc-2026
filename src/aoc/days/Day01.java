@@ -4,73 +4,48 @@ import aoc.Day;
 import aoc.util.*;
 
 import java.util.*;
-import java.util.stream.*;
 
 /** https://adventofcode.com/2026/day/1 */
 public class Day01 implements Day {
 
     @Override
     public Object part1(String input) {
-        var lines = Input.lines(input).toArray();
-        HashMap<String, Integer> count = new HashMap<String, Integer>();
-        for(int i = 0; i < lines.length; i++) {
-            if(count.get(lines[i]) == null) {
-                count.put((String) lines[i], 1);
-            }
-            else {
-                Integer currentCount = count.get(lines[i]);
-                count.put((String) lines[i], ++currentCount);
-            }
-        }
-        Map<String, Integer> sorted = count.entrySet().stream()
-                .sorted(Map.Entry.<String, Integer>comparingByValue().reversed())
-                .collect(Collectors.toMap(
-                        Map.Entry::getKey,
-                        Map.Entry::getValue,
-                        (a, b) -> a,
-                        LinkedHashMap::new));
-        List<Long> topThree = sorted.keySet().stream()
-                .limit(3)
-                .map(s -> Long.parseLong(s.trim()))
-                .toList();
-        System.out.print(topThree);
+        HashMap<String, Integer> counts = countLines(input);
 
-        long product = 1;
-        for (long n : topThree) {
-            product *= n;
-        }
-        return product;
+        // most common first
+        List<String> numbers = new ArrayList<>(counts.keySet());
+        numbers.sort((a, b) -> counts.get(b) - counts.get(a));
+
+        return multiplyFirstThree(numbers);
     }
 
     @Override
     public Object part2(String input) {
-        var lines = Input.lines(input).toArray();
-        HashMap<String, Integer> count = new HashMap<String, Integer>();
-        for(int i = 0; i < lines.length; i++) {
-            if(count.get(lines[i]) == null) {
-                count.put((String) lines[i], 1);
-            }
-            else {
-                Integer currentCount = count.get(lines[i]);
-                count.put((String) lines[i], ++currentCount);
+        HashMap<String, Integer> counts = countLines(input);
+
+        // least common first
+        List<String> numbers = new ArrayList<>(counts.keySet());
+        numbers.sort((a, b) -> counts.get(a) - counts.get(b));
+
+        return multiplyFirstThree(numbers);
+    }
+
+    private HashMap<String, Integer> countLines(String input) {
+        HashMap<String, Integer> counts = new HashMap<>();
+        for (String line : Input.lines(input)) {
+            if (counts.containsKey(line)) {
+                counts.put(line, counts.get(line) + 1);
+            } else {
+                counts.put(line, 1);
             }
         }
-        Map<String, Integer> sorted = count.entrySet().stream()
-                .sorted(Map.Entry.<String, Integer>comparingByValue())
-                .collect(Collectors.toMap(
-                        Map.Entry::getKey,
-                        Map.Entry::getValue,
-                        (a, b) -> a,
-                        LinkedHashMap::new));
-        List<Long> topThree = sorted.keySet().stream()
-                .limit(3)
-                .map(s -> Long.parseLong(s.trim()))
-                .toList();
-        System.out.print(topThree);
+        return counts;
+    }
 
+    private long multiplyFirstThree(List<String> numbers) {
         long product = 1;
-        for (long n : topThree) {
-            product *= n;
+        for (int i = 0; i < 3; i++) {
+            product *= Long.parseLong(numbers.get(i).trim());
         }
         return product;
     }
