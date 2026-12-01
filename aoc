@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Advent of Code 2026 helper.
 #
-#   ./aoc new [day]          create src/aoc/days/DayXX.java + fetch input
+#   ./aoc new [day]          create src/aoc/days/DayXX.java + fetch input and example
 #   ./aoc run [day] [-e]     compile and run (-e = use the example input)
 #   ./aoc fetch [day]        (re)download the puzzle input only
+#   ./aoc example [day]      (re)download the example input only (overwrites)
 #   ./aoc open [day]         open the puzzle in your browser
 #
 # [day] defaults to today's day (puzzles unlock at midnight US Eastern) for
-# new/fetch/open, and to the most recent day you created for run.
+# new/fetch/example/open, and to the most recent day you created for run.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -62,6 +63,13 @@ fetch() {
   fi
 }
 
+fetch_example() {
+  local day=$1
+  AOC_SESSION=$(session) java tools/FetchExample.java "$YEAR" "$day" \
+    "$(printf "inputs/day%02d.example.txt" "$day")" "$USER_AGENT" \
+    || echo "Example download failed, paste it in manually."
+}
+
 compile() {
   rm -rf out
   javac -d out $(find src -name '*.java') || die "compilation failed"
@@ -81,9 +89,8 @@ case "$cmd" in
       sed -e "s/{{DAY2}}/$dd/g" -e "s/{{DAY}}/$day/g" template/Day.java.tmpl > "$src"
       echo "Created $src"
     fi
-    touch "inputs/day$dd.example.txt"
-    echo "Paste the example into inputs/day$dd.example.txt"
     [[ -s "inputs/day$dd.txt" ]] || fetch "$day"
+    [[ -s "inputs/day$dd.example.txt" ]] || fetch_example "$day"
     ;;
   run)
     day=$(latest); flag=""
@@ -99,12 +106,15 @@ case "$cmd" in
   fetch)
     fetch "${1:-$(today)}"
     ;;
+  example)
+    fetch_example "${1:-$(today)}"
+    ;;
   open)
     url="https://adventofcode.com/$YEAR/day/${1:-$(today)}"
     if command -v open >/dev/null; then open "$url"; else xdg-open "$url"; fi
     ;;
   *)
-    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'
     exit 1
     ;;
 esac
