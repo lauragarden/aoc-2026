@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Advent of Code 2026 helper.
+#
+#   ./aoc new [day]          create src/aoc/days/DayXX.java + fetch input
+#   ./aoc run [day] [-e]     compile and run (-e = use the example input)
+#   ./aoc fetch [day]        (re)download the puzzle input only
+#   ./aoc open [day]         open the puzzle in your browser
+#
+# [day] defaults to today's day (puzzles unlock at midnight US Eastern) for
+# new/fetch/open, and to the most recent day you created for run.
+set -euo pipefail
+cd "$(dirname "$0")"
+
+YEAR=2026
+DAYS_DIR=src/aoc/days
+# AoC asks automated tools to identify themselves; put your repo URL or contact here.
+USER_AGENT="github.com/lauragarden/aoc-2026 (java template)"
+
+die() { echo "error: $*" >&2; exit 1; }
+
+today() {
+  local month day
+  month=$(TZ=America/New_York date +%m)
+  day=$(TZ=America/New_York date +%d)
+  [[ "$month" == "12" ]] || die "it's not December, pass a day number explicitly"
+  echo $((10#$day))
+}
+
+latest() {
+  local f
+  f=$(ls "$DAYS_DIR"/Day[0-9][0-9].java 2>/dev/null | sort | tail -n 1)
+  [[ -n "$f" ]] || die "no days yet, run: ./aoc new"
+  f=$(basename "$f" .java)
+  echo $((10#${f#Day}))
+}
+
+session() {
+  if [[ -n "${AOC_SESSION:-}" ]]; then echo "$AOC_SESSION"
+  elif [[ -f .session ]]; then tr -d '[:space:]' < .session
+  fi
+}
+
+fetch() {
+  local day=$1 file cookie
+  file=$(printf "inputs/day%02d.txt" "$day")
+  cookie=$(session)
+  if [[ -z "$cookie" ]]; then
+    echo "No session cookie (.session file or AOC_SESSION), skipping download."
+    echo "Paste your input into $file manually."
+    touch "$file"
+    return
+  fi
+  if curl -fsS -A "$USER_AGENT" \
+      -b "session=$cookie" \
+      "https://adventofcode.com/$YEAR/day/$day/input" -o "$file.tmp"; then
+    mv "$file.tmp" "$file"
+    echo "Downloaded input -> $file ($(wc -l < "$file" | tr -d ' ') lines)"
+  else
+    rm -f "$file.tmp"
+    touch "$file"
+    echo "Download failed (puzzle not unlocked yet, or session cookie expired?)."
+  fi
+}
+
+compile() {
+  rm -rf out
+  javac -d out $(find src -name '*.java') || die "compilation failed"
+}
+
+cmd=${1:-}
+shift || true
+
+case "$cmd" in
+  new)
+    day=${1:-$(today)}
+    dd=$(printf "%02d" "$day")
+    src="$DAYS_DIR/Day$dd.java"
+    if [[ -f "$src" ]]; then
+      echo "$src already exists, not overwriting."
+    else
+      sed -e "s/{{DAY2}}/$dd/g" -e "s/{{DAY}}/$day/g" template/Day.java.tmpl > "$src"
+      echo "Created $src"
+    fi
+    touch "inputs/day$dd.example.txt"
+    echo "Paste the example into inputs/day$dd.example.txt"
+    [[ -s "inputs/day$dd.txt" ]] || fetch "$day"
+    ;;
+  run)
+    day=$(latest); flag=""
+    for arg in "$@"; do
+      case "$arg" in
+        -e|--example) flag="--example" ;;
+        *) day=$arg ;;
+      esac
+    done
+    compile
+    java -cp out aoc.Main "$day" $flag
+    ;;
+  fetch)
+    fetch "${1:-$(today)}"
+    ;;
+  open)
+    url="https://adventofcode.com/$YEAR/day/${1:-$(today)}"
+    if command -v open >/dev/null; then open "$url"; else xdg-open "$url"; fi
+    ;;
+  *)
+    sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+    exit 1
+    ;;
+esac

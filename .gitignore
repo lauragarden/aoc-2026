@@ -1,0 +1,7 @@
+out/
+inputs/*.txt
+.session
+.idea/
+*.iml
+.vscode/
+.DS_Store
